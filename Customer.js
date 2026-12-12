@@ -1,13 +1,15 @@
 // ============================================================
 // GLOBAL VARIABLES
 // ============================================================
-let isDark = true,
+let isDark = document.documentElement.classList.contains('dark'),
   products = [],
   pid = 0,
   orders = [],
   empName = '',
-  compName = '',
-  setupComplete = false;
+  setupComplete = false,
+  orderSeq = 0; // last order number used; never decreases, so deleted IDs are never reused
+
+const nextOid = () => 'ORD-' + String(orderSeq + 1).padStart(3, '0');
 let appliedDiscountCode = null,
   discountPercent = 0;
 const DISCOUNT_CODES = {
@@ -15,6 +17,40 @@ const DISCOUNT_CODES = {
   'SAVE10': 0.10,
   'DISCOUNT15': 0.15
 };
+const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!MOTION) gsap.globalTimeline.timeScale(1000); // reduced motion: finish tweens instantly
+
+// Inline SVG illustrations (colors come from CSS theme tokens)
+const ILL_BOX = `<svg viewBox="0 0 160 120" aria-hidden="true">
+  <circle cx="80" cy="66" r="50" class="f-soft"/>
+  <path d="M40 58 80 78v36L40 94z" class="f-accent"/>
+  <path d="M80 78 120 58v36l-40 20z" class="f-accent-2"/>
+  <path d="M40 58 80 38l40 20-40 20z" class="f-line"/>
+  <path class="ill-flap" d="M40 58 80 38 66 20 26 40z" style="fill:var(--ill-top)"/>
+  <path class="ill-flap" d="M80 38 120 58 134 40 94 20z" style="fill:var(--ill-top)"/>
+</svg>`;
+const ILL_BOARD = `<svg viewBox="0 0 200 140" aria-hidden="true">
+  <circle cx="100" cy="74" r="62" class="f-soft"/>
+  <rect x="58" y="20" width="84" height="112" rx="8" class="s-surface"/>
+  <rect x="82" y="13" width="36" height="14" rx="4" class="f-accent"/>
+  <rect x="70" y="42" width="58" height="6" rx="3" class="f-muted"/>
+  <rect x="70" y="54" width="38" height="6" rx="3" class="f-muted"/>
+  <polyline class="ill-line" points="70,108 88,92 104,100 128,72" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="128" cy="72" r="5" class="f-accent"/>
+</svg>`;
+
+// Animate a number from its last shown value to `to`
+function tweenNum(el, to, fmt) {
+  const o = { v: parseFloat(el.dataset.v) || 0 };
+  el.dataset.v = to;
+  if (el._tw) el._tw.kill();
+  el._tw = gsap.to(o, { v: to, duration: 0.5, ease: 'power2.out', onUpdate: () => { el.textContent = fmt(o.v); } });
+}
+const money = v => '$' + v.toFixed(2);
+
+function initials(s) {
+  return s.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+}
 
 // ============================================================
 // ALERT / TOAST / THEME / SETUP
@@ -29,36 +65,36 @@ function closeAlert() {
   document.getElementById('custom-alert').classList.remove('show');
 }
 
-function toggleTheme() {
-  isDark = !isDark;
-  document.getElementById('app').className = 'wrap ' + (isDark ? '' : 'light');
-  const thEmoji = document.getElementById('th-emoji');
-  const setupEmoji = document.getElementById('emoji-setup');
-  const orderEmoji = document.getElementById('emoji-order');
-  const dashEmoji = document.getElementById('emoji-dash');
-  if (isDark) {
-    if (thEmoji) thEmoji.textContent = '🌙';
-    if (setupEmoji) setupEmoji.textContent = '👨‍💼';
-    if (orderEmoji) orderEmoji.textContent = '🛒';
-    if (dashEmoji) dashEmoji.textContent = '📈';
-  } else {
-    if (thEmoji) thEmoji.textContent = '☀️';
-    if (setupEmoji) setupEmoji.textContent = '👤';
-    if (orderEmoji) orderEmoji.textContent = '📝';
-    if (dashEmoji) dashEmoji.textContent = '📊';
-  }
+// Theme switch: circular reveal from the toggle button (View Transitions API), instant fallback
+function toggleTheme(e) {
+  const flip = () => { isDark = !isDark; syncTheme(); };
+  if (!document.startViewTransition || !MOTION) return flip();
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(flip).ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 550, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }
+    );
+  });
+  gsap.fromTo('#th-icon', { rotation: -90, scale: 0.6 }, { rotation: 0, scale: 1, duration: 0.5, ease: 'back.out(2)' });
+}
+
+function syncTheme() {
+  document.documentElement.classList.toggle('dark', isDark);
+  document.getElementById('th-icon').className = 'ti ' + (isDark ? 'ti-sun' : 'ti-moon');
 }
 
 function updateBadge() {
   const e = document.getElementById('s-emp').value.trim();
-  const c = document.getElementById('s-comp').value.trim();
-  const w = document.getElementById('setup-badge');
-  if (e || c) { 
-    w.style.display = 'block';
-    document.getElementById('badge-txt').textContent = (e || '—') + ' · ' + (c || '—'); 
-  } else {
-    w.style.display = 'none';
+  const av = document.getElementById('pv-initials');
+  const next = initials(e);
+  if (av.textContent !== next) {
+    av.textContent = next;
+    gsap.fromTo(av, { scale: 0.8 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' });
   }
+  document.getElementById('pv-name').textContent = e || 'Your name';
 }
 
 function togglePaymentFields() {
@@ -76,20 +112,76 @@ function togglePaymentFields() {
 
 function saveSetup() {
   empName = document.getElementById('s-emp').value.trim();
-  compName = document.getElementById('s-comp').value.trim();
-  if (!empName || !compName) {
-    showAlert('Required Fields', 'Both Employee Name and Company Name fields are required to proceed.');
+  if (!empName) {
+    showAlert('Name required', 'Please enter your name to continue.');
     return;
   }
   setupComplete = true;
-  const bar = document.getElementById('emp-bar');
-  document.getElementById('emp-bar-txt').textContent = empName + ' · ' + compName;
-  bar.style.display = 'flex';
-  document.getElementById('nl-order').disabled = false;
-  document.getElementById('nl-dash').disabled = false;
-  showToast('✓ Profile saved!');
-  setTimeout(() => goTo('order'), 700);
+  setEmployeeName(empName);
+  document.getElementById('nav-links').hidden = false;
+  document.getElementById('profile').hidden = false;
+  gsap.from('#nav-links .nav-link, #profile', { opacity: 0, y: -6, duration: 0.3, stagger: 0.06, ease: 'power2.out', clearProps: 'opacity,transform' });
+  showToast('Welcome, ' + empName.split(/\s+/)[0]);
+  goTo('order');
 }
+
+// Updates every place that shows the signed-in employee
+function setEmployeeName(name) {
+  // Rename the agent on this agent's existing orders so their PDFs show the current name
+  if (empName) orders.forEach(o => { if (o.employee === empName) o.employee = name; });
+  empName = name;
+  document.getElementById('nav-initials').textContent = initials(name);
+  document.getElementById('pm-initials').textContent = initials(name);
+  document.getElementById('pm-name').textContent = name;
+}
+
+// ---------- Profile menu (navbar, top right) ----------
+function toggleProfile(open) {
+  const menu = document.getElementById('profile-menu');
+  const btn = document.getElementById('profile-btn');
+  open = open ?? menu.hidden;
+  if (open === !menu.hidden) return;
+  btn.setAttribute('aria-expanded', open);
+  if (open) {
+    menu.hidden = false;
+    const input = document.getElementById('pm-input');
+    input.value = empName;
+    gsap.fromTo(menu, { opacity: 0, y: -6, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' });
+    input.focus();
+    input.select();
+  } else {
+    gsap.to(menu, { opacity: 0, y: -6, duration: 0.15, onComplete: () => { menu.hidden = true; } });
+  }
+}
+
+function saveProfileName() {
+  const name = document.getElementById('pm-input').value.trim();
+  if (!name) {
+    showAlert('Name required', 'Your name cannot be empty.');
+    return;
+  }
+  setEmployeeName(name);
+  gsap.fromTo('#nav-initials', { scale: 0.6 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' });
+  toggleProfile(false);
+  showToast('Name updated');
+}
+
+function signOut() {
+  toggleProfile(false);
+  setupComplete = false;
+  empName = '';
+  document.getElementById('s-emp').value = '';
+  updateBadge();
+  document.getElementById('nav-links').hidden = true;
+  document.getElementById('profile').hidden = true;
+  goTo('setup');
+  showToast('Signed out');
+}
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('profile').contains(e.target)) toggleProfile(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleProfile(false); });
 
 // ============================================================
 // PRODUCT TABLE & ORDER LOGIC
@@ -112,6 +204,8 @@ function addProduct() {
   document.getElementById('nq').value = '1';
   document.getElementById('npr').value = '';
   renderTable();
+  gsap.from('#ptbody tr:last-child', { opacity: 0, x: -12, duration: 0.3, ease: 'power2.out' });
+  document.getElementById('np').focus();
 }
 
 function removeProduct(id) { 
@@ -130,25 +224,57 @@ function updateField(id, f, v) {
 
 function renderTable() {
   const tb = document.getElementById('ptbody');
-  if (!products.length) { 
-    tb.innerHTML = '<tr class="empty-r"><td colspan="6">No products added yet</td></tr>';
-    updateTotals(); 
-    return; 
+  if (renderTable.flapTw) renderTable.flapTw.kill();
+  if (!products.length) {
+    tb.innerHTML = `<tr class="empty-r"><td colspan="6">${ILL_BOX}<strong>No products yet</strong>Add a product above to start the order.</td></tr>`;
+    if (MOTION) renderTable.flapTw = gsap.fromTo('#ptbody .ill-flap', { rotation: 0 }, { rotation: (i) => i ? 6 : -6, transformOrigin: (i) => i ? '0% 100%' : '100% 100%', duration: 1.6, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+    updateTotals();
+    updateSteps();
+    return;
   }
   let sub = 0;
   tb.innerHTML = products.map(p => {
     const s = p.qty * p.price;
     sub += s;
     return `<tr>
-      <td class="cn"><input class="iinput" type="text" value="${esc(p.name)}" onchange="updateField(${p.id},'n',this.value)" style="width:100%;"></td>
-      <td class="cc" style="font-size:12px;color:var(--muted);">${p.code}</td>
-      <td class="cq"><input class="iinput" type="number" min="1" value="${p.qty}" style="width:46px;" onchange="updateField(${p.id},'q',this.value)"></td>
-      <td class="cp"><input class="iinput" type="number" min="0" step="0.01" value="${p.price.toFixed(2)}" style="width:62px;" onchange="updateField(${p.id},'p',this.value)"></td>
+      <td class="cn"><input class="iinput" type="text" value="${esc(p.name)}" aria-label="Product name" onchange="updateField(${p.id},'n',this.value)"></td>
+      <td class="cc">${p.code}</td>
+      <td class="cq"><input class="iinput" type="number" min="1" value="${p.qty}" aria-label="Quantity" onchange="updateField(${p.id},'q',this.value)"></td>
+      <td class="cp"><input class="iinput" type="number" min="0" step="0.01" value="${p.price.toFixed(2)}" aria-label="Price" onchange="updateField(${p.id},'p',this.value)"></td>
       <td class="cs">$${s.toFixed(2)}</td>
-      <td class="cd"><button class="del-btn" onclick="removeProduct(${p.id})" aria-label="Remove">❌ Remove</button></td>
+      <td class="cd"><button class="del-btn" onclick="removeProduct(${p.id})" aria-label="Remove ${esc(p.name)}" title="Remove"><i class="ti ti-trash" aria-hidden="true"></i></button></td>
     </tr>`;
   }).join('');
   updateTotals();
+  updateSteps();
+}
+
+// Step indicator in the order header: Customer → Payment → Products
+function updateSteps() {
+  const val = id => document.getElementById(id).value.trim();
+  const state = {
+    'st-customer': ['c-name', 'c-email', 'c-phone', 'c-addr'].every(val),
+    'st-payment': val('payment-method') === 'cash' ? parseFloat(val('cash-amount')) > 0 : !!val('card-number'),
+    'st-products': products.length > 0
+  };
+  // Live customer preview at the bottom of the customer card
+  const name = val('c-name');
+  const cpInit = document.getElementById('cp-initials');
+  if (cpInit.textContent !== initials(name)) {
+    cpInit.textContent = initials(name);
+    gsap.fromTo(cpInit, { scale: 0.8 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' });
+  }
+  document.getElementById('cp-name').textContent = name || 'New customer';
+  document.getElementById('cp-meta').textContent = [val('c-email'), val('c-phone')].filter(Boolean).join(' · ') || 'Fill in the details above';
+  document.getElementById('cp-pay').textContent = val('payment-method') === 'cash' ? 'Cash' : 'Card';
+
+  Object.entries(state).forEach(([id, done]) => {
+    const li = document.getElementById(id);
+    if (done && !li.classList.contains('done')) {
+      gsap.fromTo(li.querySelector('.dot'), { scale: 0.5 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' });
+    }
+    li.classList.toggle('done', done);
+  });
 }
 
 function updateTotals() {
@@ -160,9 +286,13 @@ function updateTotals() {
   const tax = taxable * 0.13;
   const gross = taxable + tax;
 
-  document.getElementById('t-net').textContent = '$' + net.toFixed(2);
-  document.getElementById('t-tax').textContent = '$' + tax.toFixed(2);
-  document.getElementById('t-gross').textContent = '$' + gross.toFixed(2);
+  tweenNum(document.getElementById('t-net'), net, money);
+  tweenNum(document.getElementById('t-tax'), tax, money);
+  const grossEl = document.getElementById('t-gross');
+  if ((parseFloat(grossEl.dataset.v) || 0) !== gross) {
+    gsap.fromTo(grossEl, { scale: 1.08, transformOrigin: '100% 50%' }, { scale: 1, duration: 0.4, ease: 'power2.out' });
+  }
+  tweenNum(grossEl, gross, money);
 
   const discountLine = document.getElementById('discount-line');
   const discountLabel = document.getElementById('discount-label');
@@ -199,10 +329,12 @@ function applyDiscount() {
   }
   appliedDiscountCode = code;
   discountPercent = percent;
-  document.getElementById('discount-status').textContent = '✅ ' + code + ' (' + (percent * 100).toFixed(0) + '%)';
+  const status = document.getElementById('discount-status');
+  status.textContent = code + ' · ' + (percent * 100).toFixed(0) + '% off';
+  gsap.fromTo(status, { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(2.5)' });
   document.getElementById('discount-input').value = '';
   updateTotals();
-  showToast('🎉 Discount applied: ' + code);
+  showToast('Discount applied: ' + code);
 }
 
 function removeDiscount() {
@@ -211,7 +343,6 @@ function removeDiscount() {
   document.getElementById('discount-status').textContent = '';
   document.getElementById('discount-input').value = '';
   updateTotals();
-  showToast('✕ Discount removed');
 }
 
 function generateOrder() {
@@ -269,12 +400,12 @@ function generateOrder() {
   const gross = taxable + tax;
 
   const now = new Date();
-  const oid = 'ORD-' + String(orders.length + 1).padStart(3, '0');
+  const oid = nextOid();
+  orderSeq++;
   orders.push({
     id: oid,
     customer: { name, email, phone, addr },
     employee: empName,
-    company: compName,
     products: [...products],
     net,
     tax,
@@ -293,11 +424,10 @@ function generateOrder() {
   document.getElementById('payment-method').value = 'cash';
   togglePaymentFields();
   removeDiscount();
-  document.getElementById('shipping-cost').value = 0;
+  document.getElementById('shipping-cost').value = '';
   renderTable();
-  showToast('✓ ' + oid + ' created!');
-  triggerMoneyRain();
-  setTimeout(() => goTo('dash'), 800);
+  showToast(oid + ' created');
+  goTo('dash');
 }
 
 function finishOrder(oid) {
@@ -308,69 +438,69 @@ function finishOrder(oid) {
     return;
   }
   o.status = 'finished';
-  showToast('✓ Order marked as Finished');
-  renderDash();
+  showToast(oid + ' marked as finished');
+  renderDash(false);
+  gsap.fromTo(`[data-oid="${oid}"] .st-pill`, { scale: 0.6 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' });
 }
 
 function deleteOrder(oid) {
-  orders = orders.filter(x => x.id !== oid);
-  showToast('✕ Order deleted successfully');
-  renderDash();
+  gsap.to(`[data-oid="${oid}"]`, {
+    opacity: 0, scale: 0.96, duration: 0.2, ease: 'power1.in',
+    onComplete: () => {
+      orders = orders.filter(x => x.id !== oid);
+      showToast(oid + ' deleted');
+      renderDash(false);
+    }
+  });
 }
 
 // ============================================================
 // DASHBOARD
 // ============================================================
-function renderDash() {
+function renderDash(animateCards = true) {
   const rev = orders.reduce((s, o) => s + o.net, 0);
   const tot = orders.reduce((s, o) => s + o.gross, 0);
-  
-  const countEl = document.getElementById('m-count');
-  const revEl = document.getElementById('m-rev');
-  const totalEl = document.getElementById('m-total');
-  
-  const objCount = { val: 0 };
-  const objRev = { val: 0 };
-  const objTotal = { val: 0 };
 
-  gsap.to(objCount, { 
-    val: orders.length, 
-    duration: 1.2, 
-    ease: "power2.out",
-    onUpdate: () => { countEl.innerHTML = Math.round(objCount.val); }
-  });
-  
-  gsap.to(objRev, { 
-    val: rev, 
-    duration: 1.2, 
-    ease: "power2.out",
-    onUpdate: () => { revEl.innerHTML = '$' + objRev.val.toFixed(2); }
-  });
-  
-  gsap.to(objTotal, { 
-    val: tot, 
-    duration: 1.2, 
-    ease: "power2.out",
-    onUpdate: () => { totalEl.innerHTML = '$' + objTotal.val.toFixed(2); }
-  });
+  tweenNum(document.getElementById('m-count'), orders.length, v => Math.round(v));
+  tweenNum(document.getElementById('m-rev'), rev, money);
+  tweenNum(document.getElementById('m-total'), tot, money);
+  tweenNum(document.getElementById('m-avg'), orders.length ? tot / orders.length : 0, money);
+
+  // Status bar
+  const done = orders.filter(o => o.status === 'finished').length;
+  const pend = orders.length - done;
+  const pct = n => orders.length ? (n / orders.length * 100) + '%' : '0%';
+  gsap.to('#sb-done', { width: pct(done), duration: 0.6, ease: 'power2.out' });
+  gsap.to('#sb-pend', { width: pct(pend), duration: 0.6, ease: 'power2.out' });
+  document.getElementById('lg-done').textContent = done;
+  document.getElementById('lg-pend').textContent = pend;
+
+  // Top products by quantity
+  const byName = {};
+  orders.forEach(o => o.products.forEach(p => {
+    const k = p.name.toLowerCase();
+    byName[k] = byName[k] || { name: p.name, qty: 0 };
+    byName[k].qty += p.qty;
+  }));
+  const top = Object.values(byName).sort((a, b) => b.qty - a.qty).slice(0, 5);
+  const maxQty = top.length ? top[0].qty : 1;
+  document.getElementById('top-list').innerHTML = top.length
+    ? top.map(p => `<li><div class="tp-row"><span>${esc(p.name)}</span><span>${p.qty} sold</span></div><div class="tp-bar"><i data-w="${p.qty / maxQty * 100}"></i></div></li>`).join('')
+    : '<li class="top-empty">Best sellers will appear here.</li>';
+  gsap.to('#top-list .tp-bar i', { width: (i, el) => el.dataset.w + '%', duration: 0.6, stagger: 0.06, ease: 'power2.out' });
 
   const g = document.getElementById('orders-grid');
 
   if (!orders.length) {
     g.innerHTML = `
       <div class="no-orders">
-        <div class="wild-west-container" id="west-stage">
-          <div class="desert-cactus cactus-1">🌵</div>
-          <div class="desert-cactus cactus-2">🌵</div>
-          <div class="desert-cactus cactus-3">🌵</div>
-          <div class="tumbleweed" id="weed1"></div>
-          <div class="tumbleweed" id="weed2"></div>
-          <div class="desert-sand"></div>
-        </div>
-        <div class="west-text">"I don't see the green ones over here"</div>
+        ${ILL_BOARD}
+        <strong>No orders yet</strong>
+        Orders you create will show up here.
+        <div><button class="secondary-btn" onclick="goTo('order')"><i class="ti ti-plus" aria-hidden="true"></i> New order</button></div>
       </div>
     `;
-    initTumbleweeds();
+    gsap.fromTo('.no-orders .ill-line', { strokeDasharray: 120, strokeDashoffset: 120 }, { strokeDashoffset: 0, duration: 1, delay: 0.2, ease: 'power2.out' });
     return;
   }
 
@@ -379,9 +509,9 @@ function renderDash() {
       'Discount: ' + o.discountCode + ' (' + (o.discountPercent * 100).toFixed(0) + '%) -$' + o.discountAmount.toFixed(2) :
       '';
     return `
-    <div class="ocard">
+    <div class="ocard is-${o.status}" data-oid="${o.id}">
       <div class="ocard-top">
-        <div><div class="o-id">${o.id} · ${o.date}</div><div class="o-name">${esc(o.customer.name)}</div></div>
+        <div class="o-who"><span class="o-av">${esc(initials(o.customer.name))}</span><div><div class="o-id">${o.id} · ${o.date}</div><div class="o-name">${esc(o.customer.name)}</div></div></div>
         <span class="st-pill st-${o.status}">${o.status}</span>
       </div>
       <div class="o-meta">
@@ -396,158 +526,16 @@ function renderDash() {
       <div class="o-footer">
         <div class="o-total">$${o.gross.toFixed(2)}<small>incl. 13% tax</small></div>
         <div class="o-actions">
-          <button class="action-btn btn-finish" onclick="finishOrder('${o.id}')" title="Order Finished"><i class="ti ti-circle-check"></i> ✅ Finished</button>
-          <button class="action-btn btn-delete" onclick="deleteOrder('${o.id}')" title="Delete Order"><i class="ti ti-trash"></i> 🗑️ Delete</button>
-          <button class="pdf-btn" onclick="exportPDF('${o.id}')"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> 📄 PDF</button>
+          ${o.status === 'finished' ? '' : `<button class="action-btn" onclick="finishOrder('${o.id}')"><i class="ti ti-check" aria-hidden="true"></i> Finish</button>`}
+          <button class="action-btn" onclick="exportPDF('${o.id}')"><i class="ti ti-file-download" aria-hidden="true"></i> PDF</button>
+          <button class="action-btn danger" onclick="deleteOrder('${o.id}')" aria-label="Delete ${o.id}" title="Delete"><i class="ti ti-trash" aria-hidden="true"></i></button>
         </div>
       </div>
     </div>
   `}).join('');
+  if (animateCards) gsap.from('#orders-grid .ocard', { opacity: 0, y: 16, duration: 0.4, stagger: 0.06, ease: 'power2.out', clearProps: 'opacity,transform' });
 }
 
-function exportPDF(oid) {
-  const o = orders.find(x => x.id === oid);
-  if (!o) return;
-
-  const rows = o.products.map(p => `
-    <tr>
-      <td style="font-weight:500;color:#1e293b;">${esc(p.name)} <span style="color:#94a3b8;font-size:11px;">(${p.code})</span></td>
-      <td style="text-align:center;color:#475569;">${p.qty}</td>
-      <td style="text-align:right;color:#475569;">$${p.price.toFixed(2)}</td>
-      <td style="text-align:right;font-weight:600;color:#0f172a;">$${(p.qty * p.price).toFixed(2)}</td>
-    </tr>
-  `).join('');
-
-  const discountRow = (o.discountCode && o.discountPercent > 0) ? `
-    <tr>
-      <td colspan="3" style="text-align:right;font-weight:500;color:#e05580;">Discount (${o.discountCode} - ${(o.discountPercent * 100).toFixed(0)}%)</td>
-      <td style="text-align:right;font-weight:600;color:#e05580;">-$${o.discountAmount.toFixed(2)}</td>
-    </tr>
-  ` : '';
-
-  const shippingRow = (o.shippingCost > 0) ? `
-    <tr>
-      <td colspan="3" style="text-align:right;font-weight:500;color:#1a6fd4;">Shipping cost</td>
-      <td style="text-align:right;font-weight:600;color:#1a6fd4;">$${o.shippingCost.toFixed(2)}</td>
-    </tr>
-  ` : '';
-
-  const html = `<!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8">
-    <title>Invoice ${o.id}</title>
-    <style>
-      @page { size: A4; margin: 0; }
-      *, *::before, *::after { box-sizing: border-box; }
-      .page-wrapper { padding: 28mm 24mm; width:100%; min-height:100vh; background:#ffffff; }
-      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin:0; padding:0; color:#1e293b; font-size:13px; line-height:1.5; }
-      .header-table { width:100%; border-collapse:collapse; margin-bottom:35px; }
-      .brand-title { font-size:28px; font-weight:800; color:#1a6fd4; letter-spacing:-0.5px; margin:0; }
-      .brand-subtitle { font-size:12px; color:#64748b; margin-top:4px; }
-      .invoice-title { font-size:20px; font-weight:700; color:#0f172a; text-align:right; margin:0; letter-spacing:0.5px; }
-      .invoice-id { font-size:14px; font-weight:700; color:#e05580; text-align:right; margin-top:4px; }
-      .info-table { width:100%; border-collapse:collapse; margin-bottom:40px; }
-      .info-cell { width:50%; vertical-align:top; }
-      .info-box { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:18px 20px; margin-right:12px; }
-      .info-box.right { margin-right:0; margin-left:12px; }
-      .sec-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#1a6fd4; margin:0 0 12px 0; border-bottom:1px solid #e2e8f0; padding-bottom:6px; }
-      .info-row { margin-bottom:6px; font-size:13px; }
-      .info-lbl { color:#64748b; font-weight:500; display:inline-block; width:85px; }
-      .info-val { color:#1e293b; font-weight:600; }
-      .items-table { width:100%; border-collapse:collapse; margin-bottom:30px; }
-      .items-table th { background:#0f172a; color:#ffffff; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; padding:12px 14px; text-align:left; }
-      .items-table th:first-child { border-top-left-radius:6px; border-bottom-left-radius:6px; }
-      .items-table th:last-child { border-top-right-radius:6px; border-bottom-right-radius:6px; text-align:right; }
-      .items-table td { padding:12px 14px; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
-      .summary-table { width:260px; margin-left:auto; border-collapse:collapse; margin-top:20px; }
-      .summary-table td { padding:6px 10px; font-size:13px; color:#475569; }
-      .summary-table .lbl { text-align:right; font-weight:500; }
-      .summary-table .val { text-align:right; font-weight:600; width:110px; color:#1e293b; }
-      .summary-table tr.total-row td { font-size:16px; font-weight:700; color:#1a6fd4; border-top:2px solid #1a6fd4; padding-top:10px; }
-      .summary-table tr.discount-row td { color:#e05580; font-weight:500; }
-      .summary-table tr.shipping-row td { color:#1a6fd4; font-weight:500; }
-      .footer { border-top:1px solid #e2e8f0; padding-top:15px; margin-top:60px; text-align:center; font-size:11px; color:#94a3b8; font-weight:500; }
-    </style>
-  </head>
-  <body>
-    <div class="page-wrapper">
-      <table class="header-table">
-        <tr>
-          <td>
-            <div class="brand-title">OrderFlow</div>
-            <div class="brand-subtitle">Company: <strong>${esc(o.company)}</strong> &middot; Agent: <strong>${esc(o.employee)}</strong></div>
-          </td>
-          <td style="vertical-align:top;">
-            <div class="invoice-title">PURCHASE INVOICE</div>
-            <div class="invoice-id">${o.id}</div>
-          </td>
-        </tr>
-      </table>
-
-      <table class="info-table">
-        <tr>
-          <td class="info-cell">
-            <div class="info-box">
-              <h2 class="sec-title">Order Details</h2>
-              <div class="info-row"><span class="info-lbl">Date:</span><span class="info-val">${o.date}</span></div>
-              <div class="info-row"><span class="info-lbl">Status:</span><span class="info-val" style="color:#166534;text-transform:capitalize;">${o.status}</span></div>
-              <div class="info-row"><span class="info-lbl">Payment:</span><span class="info-val">${o.payment.method === 'cash' ? 'Cash' : 'Card'}</span></div>
-              <div class="info-row"><span class="info-lbl">Reference:</span><span class="info-val">${o.payment.method === 'cash' ? '$' + o.payment.cashAmount.toFixed(2) : '•••• ' + String(o.payment.cardNumber).slice(-4)}</span></div>
-              ${o.discountCode ? `<div class="info-row"><span class="info-lbl">Discount:</span><span class="info-val" style="color:#e05580;">${o.discountCode} (${(o.discountPercent * 100).toFixed(0)}%) -$${o.discountAmount.toFixed(2)}</span></div>` : ''}
-              ${o.shippingCost > 0 ? `<div class="info-row"><span class="info-lbl">Shipping:</span><span class="info-val" style="color:#1a6fd4;">$${o.shippingCost.toFixed(2)}</span></div>` : ''}
-            </div>
-          </td>
-          <td class="info-cell">
-            <div class="info-box right">
-              <h2 class="sec-title">Customer Information</h2>
-              <div class="info-row"><span class="info-lbl">Name:</span><span class="info-val">${esc(o.customer.name)}</span></div>
-              <div class="info-row"><span class="info-lbl">Phone:</span><span class="info-val">${esc(o.customer.phone)}</span></div>
-              <div class="info-row"><span class="info-lbl">Email:</span><span class="info-val" style="font-weight:500;">${esc(o.customer.email)}</span></div>
-              <div class="info-row"><span class="info-lbl">Address:</span><span class="info-val">${esc(o.customer.addr)}</span></div>
-            </div>
-          </td>
-        </tr>
-      </table>
-
-      <table class="items-table">
-        <thead>
-          <tr>
-            <th style="width:40%;">Description</th>
-            <th style="width:15%;text-align:center;">Qty</th>
-            <th style="width:20%;text-align:right;">Unit Price</th>
-            <th style="width:25%;text-align:right;">Subtotal</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows}
-        </tbody>
-      </table>
-
-      <table class="summary-table">
-        <tr><td class="lbl">Net subtotal</td><td class="val">$${o.net.toFixed(2)}</td></tr>
-        ${discountRow}
-        ${shippingRow}
-        <tr><td class="lbl">Tax (13%)</td><td class="val">$${o.tax.toFixed(2)}</td></tr>
-        <tr class="total-row"><td class="lbl">Total to pay</td><td class="val">$${o.gross.toFixed(2)}</td></tr>
-      </table>
-
-      <div class="footer">
-        Electronic document issued by OrderFlow &middot; Thank you for your trust!
-      </div>
-    </div>
-  </body>
-  </html>`;
-
-  const w = window.open('', '_blank', 'width=850,height=700');
-  if (w) {
-    w.document.write(html);
-    w.document.close();
-    setTimeout(() => w.print(), 350);
-  } else {
-    showAlert('Browser Blocked Popup', 'Please allow popups for this page to export and print the order PDF invoice document.');
-  }
-}
 
 // ============================================================
 // UTILITY FUNCTIONS
@@ -556,9 +544,8 @@ function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   gsap.killTweensOf(t);
-  t.classList.add('show');
-  gsap.fromTo(t, { y: 50, opacity: 0, scale: 0.8 }, { duration: 0.4, y: 0, opacity: 1, scale: 1, ease: "back.out(1.5)" });
-  gsap.to(t, { delay: 2.5, duration: 0.3, opacity: 0, y: 20, scale: 0.95, onComplete: () => t.classList.remove('show') });
+  gsap.fromTo(t, { y: 8, opacity: 0 }, { duration: 0.2, y: 0, opacity: 1, ease: "power1.out" });
+  gsap.to(t, { delay: 2.2, duration: 0.2, opacity: 0 });
 }
 
 function esc(s) { 
@@ -577,251 +564,45 @@ function goTo(p) {
   }
   ['setup', 'order', 'dash'].forEach(x => {
     document.getElementById('pg-' + x).classList.remove('active');
-    document.getElementById('nl-' + x).classList.remove('active');
+    document.getElementById('nl-' + x)?.classList.toggle('active', x === p);
   });
   const nextPage = document.getElementById('pg-' + p);
   nextPage.classList.add('active');
-  document.getElementById('nl-' + p).classList.add('active');
-  gsap.fromTo(nextPage, { opacity: 0, x: 15 }, { duration: 0.4, opacity: 1, x: 0, ease: "power2.out" });
-  gsap.from(nextPage.querySelectorAll('.field, .card, .mcard'), {
-    duration: 0.4,
-    y: 15,
-    opacity: 0,
-    stagger: 0.05,
-    ease: "power3.out",
-    clearProps: "all"
+  moveNavIndicator();
+  gsap.from(nextPage.querySelectorAll('.page-head, .card, .mcard, .setup-intro > *'), {
+    opacity: 0, y: 14, duration: 0.45, stagger: 0.05, ease: 'power2.out', clearProps: 'opacity,transform'
   });
+  if (p === 'order') {
+    document.getElementById('next-oid').textContent = nextOid();
+  }
   if (p === 'dash') renderDash();
 }
 
-function initTumbleweeds() {
-  const stage = document.getElementById('west-stage');
-  const w1 = document.getElementById('weed1');
-  const w2 = document.getElementById('weed2');
-  if (!stage || !w1 || !w2) return;
-  const stageW = stage.clientWidth;
-  let pos1 = { x: stageW * 0.15, y: 0, vx: 1.1, size: 35 };
-  let pos2 = { x: stageW * 0.75, y: 0, vx: -0.9, size: 35 };
-  gsap.ticker.remove(updateLoop);
-
-  function updateLoop() {
-    if (!document.getElementById('west-stage')) { gsap.ticker.remove(updateLoop); return; }
-    const currentWidth = stage.clientWidth;
-    pos1.x += pos1.vx;
-    pos2.x += pos2.vx;
-    pos1.y = Math.abs(Math.sin(pos1.x * 0.025)) * 16;
-    pos2.y = Math.abs(Math.sin(pos2.x * 0.022)) * 14;
-    if (pos1.x <= 0) { 
-      pos1.x = 0;
-      pos1.vx *= -1; 
-    }
-    if (pos1.x >= currentWidth - pos1.size) { 
-      pos1.x = currentWidth - pos1.size;
-      pos1.vx *= -1; 
-    }
-    if (pos2.x <= 0) { 
-      pos2.x = 0;
-      pos2.vx *= -1; 
-    }
-    if (pos2.x >= currentWidth - pos2.size) { 
-      pos2.x = currentWidth - pos2.size;
-      pos2.vx *= -1; 
-    }
-    let dist = Math.abs(pos1.x - pos2.x);
-    if (dist < pos1.size) {
-      let temp = pos1.vx;
-      pos1.vx = pos2.vx;
-      pos2.vx = temp;
-      if (pos1.x < pos2.x) { 
-        pos1.x -= 1;
-        pos2.x += 1; 
-      } else { 
-        pos1.x += 1;
-        pos2.x -= 1; 
-      }
-    }
-    gsap.set(w1, { x: pos1.x, y: -pos1.y, rotation: pos1.x * 1.5 });
-    gsap.set(w2, { x: pos2.x, y: -pos2.y, rotation: pos2.x * -1.5 });
-  }
-  gsap.ticker.add(updateLoop);
-}
-
-function triggerMoneyRain() {
-  const rainContainer = document.createElement('div');
-  rainContainer.className = 'money-rain-container';
-  document.body.appendChild(rainContainer);
-  const emojis = ['💰', '💵', '💸', '🤑', '🪙'];
-  const count = 45;
-  for (let i = 0; i < count; i++) {
-    const el = document.createElement('div');
-    el.className = 'money-emoji';
-    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-    const randomX = Math.random() * 100;
-    el.style.left = randomX + 'vw';
-    el.style.top = '-50px';
-    rainContainer.appendChild(el);
-    const duration = gsap.utils.random(2.0, 3.8);
-    const delay = gsap.utils.random(0, 0.6);
-    const rotation = gsap.utils.random(-360, 360);
-    const driftX = gsap.utils.random(-80, 80);
-    gsap.to(el, { y: window.innerHeight + 100, x: driftX, rotation: rotation, duration: duration, delay: delay, ease: "power1.in" });
-    gsap.to(el, { opacity: 0, duration: duration * 0.4, delay: delay + (duration * 0.6), ease: "power1.out" });
-  }
-  setTimeout(() => { rainContainer.remove(); }, 4500);
+function moveNavIndicator(instant) {
+  const a = document.querySelector('.nav-link.active');
+  if (!a) return;
+  gsap.to('#nav-ind', { x: a.offsetLeft, width: a.offsetWidth, duration: instant ? 0 : 0.35, ease: 'power3.out' });
 }
 
 // ============================================================
-// INITIAL ANIMATIONS
+// INIT
 // ============================================================
-window.addEventListener('DOMContentLoaded', () => {
-  gsap.from(".setup-hero", { duration: 1, y: 30, opacity: 0, ease: "power3.out" });
-  gsap.from(".pg-setup .card", { duration: 1, y: 50, opacity: 0, delay: 0.2, ease: "power3.out" });
-  gsap.to(".setup-icon i", { y: -6, duration: 1.8, repeat: -1, yoyo: true, ease: "power1.inOut" });
-  gsap.to(".nav-brand i", { scale: 1.1, duration: 2, repeat: -1, yoyo: true, ease: "power1.inOut" });
-  gsap.to(".primary-btn", { boxShadow: "0 6px 20px rgba(26,111,212,0.4)", duration: 1.5, repeat: -1, yoyo: true, ease: "sine.inOut" });
-  gsap.from(".navbar", { y: -20, opacity: 0, duration: 0.8, ease: "power2.out" });
-});
-
+syncTheme();
 togglePaymentFields();
+renderTable();
+document.getElementById('dash-date').textContent =
+  new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+document.getElementById('pg-order').addEventListener('input', updateSteps);
+document.getElementById('payment-method').addEventListener('change', updateSteps);
+window.addEventListener('resize', () => moveNavIndicator(true));
+document.fonts.ready.then(() => moveNavIndicator(true));
+moveNavIndicator(true);
 
-// ============================================================
-// CHATBOT GRATUITO (Con Memoria de Conversación)
-// ============================================================
-document.addEventListener('DOMContentLoaded', function() {
-  const chatToggle = document.getElementById('chat-toggle');
-  const chatPanel = document.getElementById('chat-panel');
-  const chatClose = document.getElementById('chat-close');
-  const chatInput = document.getElementById('chat-input');
-  const chatSend = document.getElementById('chat-send');
-  const messagesContainer = document.getElementById('chat-messages');
-
-  if (!chatToggle || !chatPanel || !chatClose || !chatInput || !chatSend || !messagesContainer) {
-    return;
-  }
-
-  // Historial de conversación activo
-  let conversationHistory = [];
-
-  // Toggle chat con GSAP
-  function toggleChat() {
-    const isOpen = chatPanel.classList.contains('open');
-    if (isOpen) {
-      gsap.to(chatPanel, {
-        scale: 0.8,
-        y: 30,
-        opacity: 0,
-        duration: 0.25,
-        ease: "power2.in",
-        onComplete: () => {
-          chatPanel.classList.remove('open');
-          chatPanel.style.display = 'none';
-        }
-      });
-      gsap.to(chatToggle, { scale: 1, duration: 0.2 });
-    } else {
-      chatPanel.style.display = 'flex';
-      gsap.fromTo(chatPanel,
-        { scale: 0.7, y: 40, opacity: 0 },
-        { scale: 1, y: 0, opacity: 1, duration: 0.4, ease: "back.out(1.7)" }
-      );
-      chatPanel.classList.add('open');
-      gsap.to(chatToggle, { scale: 1.1, duration: 0.2, yoyo: true, repeat: 1 });
-      setTimeout(() => chatInput.focus(), 300);
-    }
-  }
-
-  chatToggle.addEventListener('click', toggleChat);
-  chatClose.addEventListener('click', toggleChat);
-
-  // Enviar mensaje
-  function sendMessage() {
-    const text = chatInput.value.trim();
-    if (!text) return;
-
-    addMessage(text, 'user');
-    chatInput.value = '';
-
-    // Guardar mensaje del usuario en el historial
-    conversationHistory.push({ role: 'user', content: text });
-
-    handleBotResponse();
-  }
-
-  chatSend.addEventListener('click', sendMessage);
-  chatInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') sendMessage();
+// Entrance + gentle idle motion on the welcome illustration
+gsap.from('.setup-intro > *, .setup-form', { opacity: 0, y: 16, duration: 0.6, stagger: 0.07, ease: 'power2.out', clearProps: 'opacity,transform' });
+if (MOTION) {
+  gsap.utils.toArray('.ill-welcome .ill-float').forEach((g, i) => {
+    gsap.to(g, { y: i % 2 ? 6 : -6, duration: 2.2 + i * 0.4, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: i * 0.3 });
   });
-
-  function addMessage(text, sender) {
-    const div = document.createElement('div');
-    div.className = sender === 'bot' ? 'bot-msg' : 'user-msg';
-    div.textContent = text;
-    messagesContainer.appendChild(div);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-  }
-
-  // ============================================================
-  // CHATBOT ULTRA RÁPIDO (Vía Backend Server con Memoria)
-  // ============================================================
-  async function handleBotResponse() {
-    const typingDiv = document.createElement('div');
-    typingDiv.className = 'bot-msg';
-    typingDiv.textContent = '✍️ Thinking...';
-    messagesContainer.appendChild(typingDiv);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ conversationHistory })
-      });
-
-      const data = await response.json();
-      typingDiv.remove();
-
-      if (response.ok && data.answer) {
-        // Guardar respuesta de la IA en el historial
-        conversationHistory.push({ role: 'assistant', content: data.answer });
-        await typeMessage(data.answer, 'bot');
-      } else {
-        console.error('Error del servidor:', data);
-        await typeMessage(data.error || 'Lo siento, el modelo tuvo un inconveniente.', 'bot');
-      }
-    } catch (error) {
-      console.error('Error de red/conexión:', error);
-      typingDiv.remove();
-      await typeMessage('⚠️ Error conectando con el servidor.', 'bot');
-    }
-  }
-
-  // Efecto de escritura
-  function typeMessage(text, sender) {
-    return new Promise((resolve) => {
-      const div = document.createElement('div');
-      div.className = sender === 'bot' ? 'bot-msg' : 'user-msg';
-      div.textContent = '';
-      messagesContainer.appendChild(div);
-      messagesContainer.scrollTop = messagesContainer.scrollHeight;
-
-      let index = 0;
-      const chars = text.split('');
-      const total = chars.length;
-      const speed = 15;
-
-      function addNextChar() {
-        if (index < total) {
-          div.textContent += chars[index];
-          index++;
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
-          gsap.delayedCall(speed / 1000, addNextChar);
-        } else {
-          resolve();
-        }
-      }
-      addNextChar();
-    });
-  }
-});
+  gsap.to('.logo-speed', { x: -1.5, duration: 0.9, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+}

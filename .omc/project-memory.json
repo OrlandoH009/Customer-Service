@@ -1,0 +1,101 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1797036098073,
+  "projectRoot": "C:\\wamp64\\www\\Customer-Service",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "express",
+        "version": "5.2.1",
+        "category": "backend"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": "npm test",
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {
+      "test": "echo \"Error: no test specified\" && exit 1"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "api": {
+      "path": "api",
+      "purpose": "API routes",
+      "fileCount": 1,
+      "lastAccessed": 1797036097944,
+      "keyFiles": [
+        "index.js"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "Customer.js",
+      "accessCount": 59.41852196385608,
+      "lastAccessed": 1797038499319,
+      "type": "file"
+    },
+    {
+      "path": "Customer.css",
+      "accessCount": 17.939544081584952,
+      "lastAccessed": 1797038125886,
+      "type": "file"
+    },
+    {
+      "path": "index.html",
+      "accessCount": 18.88485659909027,
+      "lastAccessed": 1797038804765,
+      "type": "file"
+    },
+    {
+      "path": "README.md",
+      "accessCount": 3.978060759650525,
+      "lastAccessed": 1797038093844,
+      "type": "file"
+    },
+    {
+      "path": "start.bat",
+      "accessCount": 1,
+      "lastAccessed": 1797036975422,
+      "type": "file"
+    },
+    {
+      "path": "Invoice.js",
+      "accessCount": 2.9924347337376016,
+      "lastAccessed": 1797039063583,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

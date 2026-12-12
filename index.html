@@ -3,95 +3,190 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OrderFlow - Customer Interface</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/themify-icons@1.0.1/css/themify-icons.css" />
-  <link rel="icon" href="favicon.ico" />
+  <title>OrderFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h5M2.5 16h6M4 20h5'/%3E%3Cpath d='M12 11.5 19 8l7 3.5v9L19 24l-7-3.5z'/%3E%3Cpath d='M12 11.5 19 15l7-3.5M19 15v9'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="stylesheet" href="Customer.css" />
+  <script>
+    // Apply theme before paint to avoid a flash of the wrong theme
+    document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
+  </script>
 </head>
 <body>
+<div class="bg-fx" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
 <div class="wrap" id="app">
-  <!-- NAVBAR (sin cambios) -->
   <nav class="navbar">
     <div class="nav-brand">
-      <i class="ti ti-clipboard-list" aria-hidden="true"></i> OrderFlow
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" class="logo-bg"/>
+        <g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path class="logo-speed" d="M4 12h5M2.5 16h6M4 20h5"/>
+          <path d="M12 11.5 19 8l7 3.5v9L19 24l-7-3.5z"/>
+          <path d="M12 11.5 19 15l7-3.5M19 15v9"/>
+        </g>
+      </svg>
+      <span class="brand-txt">OrderFlow</span>
     </div>
-    <div class="nav-links">
-      <button class="nav-link active" onclick="goTo('setup')" id="nl-setup"><span id="emoji-setup">👤</span> Setup</button>
-      <button class="nav-link" onclick="goTo('order')" id="nl-order" disabled><span id="emoji-order">📝</span> New order</button>
-      <button class="nav-link" onclick="goTo('dash')" id="nl-dash" disabled><span id="emoji-dash">📊</span> Dashboard</button>
+    <div class="nav-links" id="nav-links" hidden>
+      <span class="nav-ind" id="nav-ind" aria-hidden="true"></span>
+      <button class="nav-link" onclick="goTo('order')" id="nl-order"><i class="ti ti-file-plus" aria-hidden="true"></i><span class="nl-txt">New order</span></button>
+      <button class="nav-link" onclick="goTo('dash')" id="nl-dash"><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span class="nl-txt">Dashboard</span></button>
     </div>
     <div class="nav-right">
-      <button class="theme-btn" onclick="toggleTheme()" aria-label="Toggle theme" style="font-size: 1.2rem;">
-        <span id="th-emoji">🌙</span>
+      <button class="icon-btn" onclick="toggleTheme(event)" aria-label="Toggle theme">
+        <i class="ti ti-moon" id="th-icon" aria-hidden="true"></i>
       </button>
+      <div class="profile" id="profile" hidden>
+        <button class="profile-btn" id="profile-btn" onclick="toggleProfile()" aria-haspopup="true" aria-expanded="false" aria-label="Profile">
+          <span class="avatar avatar-sm" id="nav-initials">?</span>
+        </button>
+        <div class="profile-menu glass" id="profile-menu" hidden>
+          <div class="pm-head">
+            <span class="avatar" id="pm-initials">?</span>
+            <div class="id-info"><div class="id-name" id="pm-name"></div><div class="id-comp">Customer service agent</div></div>
+          </div>
+          <div class="field">
+            <label for="pm-input">Display name</label>
+            <input type="text" id="pm-input" onkeydown="if(event.key==='Enter')saveProfileName()">
+          </div>
+          <button class="primary-btn" onclick="saveProfileName()">Save name</button>
+          <button class="signout-btn" onclick="signOut()"><i class="ti ti-logout" aria-hidden="true"></i> Sign out</button>
+        </div>
+      </div>
     </div>
   </nav>
 
-  <!-- SETUP PAGE (sin cambios) -->
+  <!-- SETUP -->
   <div class="page active" id="pg-setup">
-    <div class="contenedor-emojis-fondo">
-      <div class="emoji-flotante e-lejos-1">📦</div>
-      <div class="emoji-flotante e-lejos-2">💼</div>
-      <div class="emoji-flotante e-lejos-3">🏢</div>
-      <div class="emoji-flotante e-cerca-1">🛒</div>
-      <div class="emoji-flotante e-cerca-2">📈</div>
-      <div class="emoji-flotante e-cerca-3">💰</div>
-    </div>
-    <div class="pg-setup">
-      <div class="setup-hero">
-        <div class="setup-icon"><i class="ti ti-building-store" aria-hidden="true"></i></div>
-        <h1>Welcome to OrderFlow</h1>
-        <p>Set up your employee profile to start creating orders</p>
-      </div>
-      <div class="card">
-        <div class="sec-label"><i class="ti ti-id-badge-2" aria-hidden="true"></i> Your profile</div>
-        <div class="row2">
-          <div class="field"><label>Employee name</label><input type="text" id="s-emp" placeholder="Your full name" oninput="updateBadge()"></div>
-          <div class="field"><label>Company name</label><input type="text" id="s-comp" placeholder="Company name" oninput="updateBadge()"></div>
+    <div class="setup">
+      <section class="setup-intro">
+        <span class="eyebrow">Order management for service teams</span>
+        <h1>Orders, without the paperwork.</h1>
+        <p class="lead">Capture customer details, build the cart, and send a clean invoice in under a minute.</p>
+
+        <svg class="ill ill-welcome" viewBox="0 0 400 300" aria-hidden="true">
+          <circle cx="200" cy="155" r="130" class="f-soft"/>
+          <g class="ill-float">
+            <path class="s-surface" d="M130 40h140a10 10 0 0 1 10 10v190l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10l-10 10l-10-10V50a10 10 0 0 1 10-10z"/>
+            <rect x="140" y="62" width="62" height="10" rx="5" class="f-accent"/>
+            <rect x="140" y="80" width="96" height="6" rx="3" class="f-line"/>
+            <rect x="140" y="108" width="78" height="6" rx="3" class="f-muted"/><rect x="230" y="108" width="30" height="6" rx="3" class="f-line"/>
+            <rect x="140" y="126" width="66" height="6" rx="3" class="f-muted"/><rect x="230" y="126" width="30" height="6" rx="3" class="f-line"/>
+            <rect x="140" y="144" width="84" height="6" rx="3" class="f-muted"/><rect x="230" y="144" width="30" height="6" rx="3" class="f-line"/>
+            <path d="M140 170h120" class="st-dash"/>
+            <rect x="140" y="188" width="40" height="8" rx="4" class="f-line"/>
+            <rect x="208" y="185" width="52" height="14" rx="5" class="f-accent"/>
+          </g>
+          <g class="ill-float">
+            <path d="M262 214 302 234v44l-40-20z" class="f-accent"/>
+            <path d="M302 234 342 214v44l-40 20z" class="f-accent-2"/>
+            <path d="M262 214 302 194l40 20-40 20z" class="f-top"/>
+            <path d="M282 204 322 224" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+            <path d="M232 230h18M222 244h24M232 258h18" class="st-accent"/>
+          </g>
+          <g class="ill-float">
+            <circle cx="282" cy="46" r="22" class="f-success"/>
+            <path d="M272 46l7 7 13-14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g class="ill-float">
+            <rect x="38" y="150" width="86" height="68" rx="10" class="s-surface"/>
+            <rect x="52" y="190" width="10" height="14" rx="2" class="f-line"/>
+            <rect x="68" y="178" width="10" height="26" rx="2" class="f-accent"/>
+            <rect x="84" y="170" width="10" height="34" rx="2" class="f-accent"/>
+            <rect x="100" y="184" width="10" height="20" rx="2" class="f-line"/>
+            <rect x="52" y="162" width="36" height="5" rx="2.5" class="f-muted"/>
+          </g>
+        </svg>
+
+        <ul class="features">
+          <li><span class="feat-ic"><i class="ti ti-bolt" aria-hidden="true"></i></span><div><strong>Fast entry</strong>Live totals with tax, shipping and discounts.</div></li>
+          <li><span class="feat-ic"><i class="ti ti-file-invoice" aria-hidden="true"></i></span><div><strong>PDF invoices</strong>Print-ready invoice for every order.</div></li>
+          <li><span class="feat-ic"><i class="ti ti-chart-donut" aria-hidden="true"></i></span><div><strong>Live dashboard</strong>Revenue, status and best sellers at a glance.</div></li>
+        </ul>
+      </section>
+
+      <section class="card setup-form glass">
+        <h2>Sign in</h2>
+        <p class="muted">Enter your name to start taking orders. It appears on every order and invoice.</p>
+
+        <div class="id-card" aria-live="polite">
+          <div class="avatar" id="pv-initials">?</div>
+          <div class="id-info">
+            <div class="id-name" id="pv-name">Your name</div>
+            <div class="id-comp">Customer service agent</div>
+          </div>
         </div>
-        <div id="setup-badge" style="display:none;"><div class="chip"><i class="ti ti-check" aria-hidden="true"></i><span id="badge-txt"></span></div></div>
-        <button class="primary-btn" onclick="saveSetup()"><i class="ti ti-arrow-right" aria-hidden="true"></i> 💾 Save &amp; continue</button>
-      </div>
+
+        <div class="field"><label for="s-emp">Employee name</label><input type="text" id="s-emp" placeholder="Jane Doe" autocomplete="name" oninput="updateBadge()" onkeydown="if(event.key==='Enter')saveSetup()"></div>
+        <button class="primary-btn" onclick="saveSetup()">Continue <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+      </section>
     </div>
   </div>
 
-  <!-- ORDER PAGE (sin cambios) -->
+  <!-- ORDER -->
   <div class="page" id="pg-order">
-    <div id="emp-bar" style="display:none;" class="emp-bar"><i class="ti ti-user-check" aria-hidden="true"></i><span id="emp-bar-txt"></span></div>
-    <div class="order-layout">
+    <header class="page-head">
       <div>
-        <div class="card">
-          <div class="sec-label"><i class="ti ti-user" aria-hidden="true"></i> Customer information</div>
-          <div class="field" style="margin-bottom:10px;"><label>Full name</label><input type="text" id="c-name" placeholder="Customer full name"></div>
-          <div class="field" style="margin-bottom:10px;"><label>Email address</label><input type="email" id="c-email" placeholder="email@example.com"></div>
-          <div class="field" style="margin-bottom:10px;"><label>Phone number</label><input type="tel" id="c-phone" placeholder="+1 (000) 000-0000"></div>
-          <div class="field" style="margin-bottom:10px;">
-            <label>Payment method</label>
-            <select id="payment-method" class="select-input" onchange="togglePaymentFields()">
-              <option value="cash">Pay with cash</option>
-              <option value="card">Pay with card</option>
+        <h1>New order <span class="tag" id="next-oid">ORD-001</span></h1>
+      </div>
+      <ol class="steps">
+        <li id="st-customer"><span class="dot"><i class="ti ti-check" aria-hidden="true"></i><b>1</b></span>Customer</li>
+        <li id="st-payment"><span class="dot"><i class="ti ti-check" aria-hidden="true"></i><b>2</b></span>Payment</li>
+        <li id="st-products"><span class="dot"><i class="ti ti-check" aria-hidden="true"></i><b>3</b></span>Products</li>
+      </ol>
+    </header>
+
+    <div class="order-layout">
+      <div class="card">
+        <div class="sec-label"><span class="sec-ic"><i class="ti ti-user" aria-hidden="true"></i></span>Customer</div>
+        <div class="grid2">
+          <div class="field"><label for="c-name">Full name</label><input type="text" id="c-name" placeholder="Customer full name"></div>
+          <div class="field"><label for="c-email">Email address</label><input type="email" id="c-email" placeholder="email@example.com"></div>
+          <div class="field"><label for="c-phone">Phone number</label><input type="tel" id="c-phone" placeholder="+1 (000) 000-0000"></div>
+          <div class="field"><label for="c-addr">Shipping address</label><input type="text" id="c-addr" placeholder="Street, city, state"></div>
+        </div>
+        <div class="sec-label sec-gap"><span class="sec-ic"><i class="ti ti-wallet" aria-hidden="true"></i></span>Payment</div>
+        <div class="grid2">
+          <div class="field">
+            <label for="payment-method">Method</label>
+            <select id="payment-method" onchange="togglePaymentFields()">
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
             </select>
           </div>
-          <div id="cash-amount-field" class="field payment-field">
-            <label>Cash amount</label>
+          <div id="cash-amount-field" class="field">
+            <label for="cash-amount">Cash amount</label>
             <input type="number" id="cash-amount" min="0" step="0.01" placeholder="0.00">
           </div>
-          <div id="card-number-field" class="field payment-field" style="display:none;">
-            <label>Credit card number</label>
-            <input type="text" id="card-number" placeholder="1234 5678 9012 3456">
+          <div id="card-number-field" class="field" style="display:none;">
+            <label for="card-number">Card number</label>
+            <input type="text" id="card-number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456">
           </div>
-          <div class="field" style="margin-top:10px;"><label>Shipping address</label><input type="text" id="c-addr" placeholder="Street, city, state"></div>
+        </div>
+        <div class="card-foot">
+          <div class="id-card" aria-live="polite">
+            <div class="avatar" id="cp-initials">?</div>
+            <div class="id-info">
+              <div class="id-name" id="cp-name">New customer</div>
+              <div class="id-comp" id="cp-meta">Fill in the details above</div>
+            </div>
+            <span class="tag" id="cp-pay">Cash</span>
+          </div>
         </div>
       </div>
-      <div>
-        <div class="card">
-          <div class="sec-label"><i class="ti ti-package" aria-hidden="true"></i> Products</div>
-          <div class="add-row">
-            <div class="field"><label>Product name</label><input type="text" id="np" placeholder="e.g. Blue shirt M"></div>
-            <div class="field"><label>Qty</label><input type="number" id="nq" min="1" value="1" class="qty-f"></div>
-            <div class="field"><label>Price ($)</label><input type="number" id="npr" min="0" step="0.01" placeholder="0.00" class="price-f"></div>
-            <button class="add-btn" onclick="addProduct()"><i class="ti ti-plus" aria-hidden="true"></i> Add</button>
-          </div>
+
+      <div class="card">
+        <div class="sec-label"><span class="sec-ic"><i class="ti ti-package" aria-hidden="true"></i></span>Products</div>
+        <div class="add-row">
+          <div class="field f-name"><label for="np">Product name</label><input type="text" id="np" placeholder="e.g. Blue shirt M" onkeydown="if(event.key==='Enter')addProduct()"></div>
+          <div class="field f-qty"><label for="nq">Qty</label><input type="number" id="nq" min="1" value="1"></div>
+          <div class="field f-price"><label for="npr">Price ($)</label><input type="number" id="npr" min="0" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')addProduct()"></div>
+          <button class="secondary-btn add-btn" onclick="addProduct()" aria-label="Add product" title="Add product"><i class="ti ti-plus" aria-hidden="true"></i></button>
+        </div>
+        <div class="table-wrap">
           <table class="ptable">
             <thead>
               <tr>
@@ -100,87 +195,101 @@
                 <th class="cq">Qty</th>
                 <th class="cp">Price</th>
                 <th class="cs">Subtotal</th>
-                <th class="cd">Delete</th>
+                <th class="cd"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody id="ptbody"><tr class="empty-r"><td colspan="6">No products added yet</td></tr></tbody>
+            <tbody id="ptbody"></tbody>
           </table>
-          <div class="discount-section">
-            <label for="discount-input">Discount code</label>
-            <input type="text" id="discount-input" placeholder="SAVE10 / DISCOUNT15">
-            <button class="disc-btn disc-apply" onclick="applyDiscount()">Apply</button>
-            <button class="disc-btn disc-remove" onclick="removeDiscount()">Remove</button>
-            <span class="discount-status" id="discount-status"></span>
-            <div class="field shipping-space" style="margin-top:8px;">
-              <label for="shipping-cost">Shipping cost ($)</label>
-              <input type="number" id="shipping-cost" min="0" step="0.01" value="0" oninput="updateTotals()">
-            </div>
-          </div>
-          <div class="totals-box">
-            <div class="tline"><span>Subtotal</span><span id="t-net">$0.00</span></div>
-            <div class="tline discount-line" id="discount-line" style="display:none;">
-              <span>Discount (<span id="discount-label">0%</span>)</span>
-              <span id="discount-amount">-$0.00</span>
-            </div>
-            <div class="tline shipping-line" id="shipping-line" style="display:flex;">
-              <span>Shipping</span>
-              <span id="shipping-amount">$0.00</span>
-            </div>
-            <div class="tline"><span>Tax <span class="tax-pill">13%</span></span><span id="t-tax">$0.00</span></div>
-            <div class="tline fin"><span>Total</span><span class="amt" id="t-gross">$0.00</span></div>
-          </div>
-          <button class="primary-btn" onclick="generateOrder()"><i class="ti ti-send" aria-hidden="true"></i> 🚀 Generate order</button>
         </div>
+
+        <div class="checkout">
+        <div class="extras">
+          <div class="field">
+            <label for="discount-input">Discount code</label>
+            <div class="inline">
+              <input type="text" id="discount-input" placeholder="SAVE10" onkeydown="if(event.key==='Enter')applyDiscount()">
+              <button class="ghost-btn" onclick="applyDiscount()">Apply</button>
+              <button class="ghost-btn" onclick="removeDiscount()">Remove</button>
+            </div>
+            <span class="discount-status" id="discount-status"></span>
+          </div>
+          <div class="field f-ship">
+            <label for="shipping-cost">Shipping ($) <span class="opt">Optional</span></label>
+            <input type="number" id="shipping-cost" min="0" step="0.01" placeholder="0.00" oninput="updateTotals()">
+          </div>
+        </div>
+
+        <div class="totals-box">
+          <div class="tline"><span>Subtotal</span><span id="t-net">$0.00</span></div>
+          <div class="tline tl-discount" id="discount-line" style="display:none;">
+            <span>Discount (<span id="discount-label">0%</span>)</span>
+            <span id="discount-amount">-$0.00</span>
+          </div>
+          <div class="tline" id="shipping-line">
+            <span>Shipping</span>
+            <span id="shipping-amount">$0.00</span>
+          </div>
+          <div class="tline"><span>Tax (13%)</span><span id="t-tax">$0.00</span></div>
+          <div class="tline fin"><span>Total</span><span id="t-gross">$0.00</span></div>
+        </div>
+        </div>
+        <button class="primary-btn" onclick="generateOrder()"><i class="ti ti-send" aria-hidden="true"></i> Create order</button>
       </div>
     </div>
   </div>
 
-  <!-- DASHBOARD (sin cambios) -->
+  <!-- DASHBOARD -->
   <div class="page" id="pg-dash">
+    <header class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <p class="muted" id="dash-date"></p>
+      </div>
+      <button class="primary-btn btn-auto" onclick="goTo('order')"><i class="ti ti-plus" aria-hidden="true"></i> New order</button>
+    </header>
+
     <div class="metrics">
-      <div class="mcard"><div class="ml"><i class="ti ti-list-check" aria-hidden="true"></i> Total orders</div><div class="mv" id="m-count">0</div></div>
-      <div class="mcard"><div class="ml"><i class="ti ti-chart-bar" aria-hidden="true"></i> Revenue (before tax)</div><div class="mv" id="m-rev">$0.00</div></div>
-      <div class="mcard"><div class="ml"><i class="ti ti-cash" aria-hidden="true"></i> Collected (w/ tax)</div><div class="mv" id="m-total">$0.00</div></div>
+      <div class="mcard glass"><span class="m-ic"><i class="ti ti-receipt" aria-hidden="true"></i></span><div><div class="ml">Total orders</div><div class="mv" id="m-count">0</div></div></div>
+      <div class="mcard glass"><span class="m-ic"><i class="ti ti-trending-up" aria-hidden="true"></i></span><div><div class="ml">Revenue (before tax)</div><div class="mv" id="m-rev">$0.00</div></div></div>
+      <div class="mcard glass"><span class="m-ic"><i class="ti ti-cash" aria-hidden="true"></i></span><div><div class="ml">Collected (incl. tax)</div><div class="mv" id="m-total">$0.00</div></div></div>
+      <div class="mcard glass"><span class="m-ic"><i class="ti ti-scale" aria-hidden="true"></i></span><div><div class="ml">Average order</div><div class="mv" id="m-avg">$0.00</div></div></div>
     </div>
-    <div class="orders-grid" id="orders-grid">
-      <div class="no-orders"><i class="ti ti-inbox" aria-hidden="true"></i>No orders yet — go create one!</div>
+
+    <div class="dash-body">
+      <section>
+        <h2 class="sec-title">Recent orders</h2>
+        <div class="orders-grid" id="orders-grid"></div>
+      </section>
+      <aside class="dash-side">
+        <div class="card">
+          <div class="sec-label">Order status</div>
+          <div class="status-bar"><span class="sb-done" id="sb-done"></span><span class="sb-pend" id="sb-pend"></span></div>
+          <div class="legend">
+            <span><i class="lg lg-done"></i>Finished <b id="lg-done">0</b></span>
+            <span><i class="lg lg-pend"></i>Pending <b id="lg-pend">0</b></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-label">Top products</div>
+          <ul class="top-list" id="top-list"></ul>
+        </div>
+      </aside>
     </div>
   </div>
 </div>
 
-<!-- ALERT OVERLAY (sin cambios) -->
-<div class="alert-overlay" id="custom-alert">
-  <div class="alert-modal">
-    <div class="alert-icon"><i class="ti ti-alert-circle"></i></div>
+<div class="alert-overlay" id="custom-alert" role="alertdialog" aria-labelledby="alert-title" aria-describedby="alert-msg">
+  <div class="alert-modal glass">
     <div class="alert-title" id="alert-title">Notification</div>
     <div class="alert-msg" id="alert-msg">Something went wrong.</div>
-    <button class="alert-btn" onclick="closeAlert()">Dismiss</button>
+    <button class="primary-btn" onclick="closeAlert()">OK</button>
   </div>
 </div>
 
-<!-- TOAST (sin cambios) -->
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- CHATBOT CON PUTER.JS -->
-<div id="chat-container">
-  <button id="chat-toggle" aria-label="Open chat">💬</button>
-  <div id="chat-panel">
-    <div class="chat-header">
-      <span>🤖 AI Assistant</span>
-      <button id="chat-close">✕</button>
-    </div>
-    <div class="chat-messages" id="chat-messages">
-      <div class="bot-msg">👋 Hi! I'm your AI assistant. Ask me anything – translations, definitions, general questions, or help with OrderFlow!</div>
-    </div>
-    <div class="chat-input-area">
-      <input type="text" id="chat-input" placeholder="Type your question..." autofocus>
-      <button id="chat-send">➤</button>
-    </div>
-  </div>
-</div>
-
-<!-- SCRIPTS -->
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="../Customer.js"></script>
+<script src="Invoice.js"></script>
+<script src="Customer.js"></script>
 </body>
 </html>
